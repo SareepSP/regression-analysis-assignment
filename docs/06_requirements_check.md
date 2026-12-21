@@ -66,15 +66,15 @@ Quarto Document (QD) 12.5%, GitHub Repository (GH) 2.5%.
 | Q6 | All tables and figures captioned | QD | 12 tables and 7 figures, numbered and cross-referenced | ✅ |
 | Q7 | References | QD | 42 entries. Literature checked against DOI / WorldCat; software via `citation()` | ✅ |
 | Q8 | Code runs (render) | QD / CQ | clean render in a fresh R session, no warnings or errors | ✅ |
-| P1 | Publish to Posit Connect | QD | Posit Connect Cloud, command prepared | ⬜ |
-| P2 | Interactive elements work | QD | code folding, code tools, table of contents (check after publishing) | ⬜ |
-| P3 | Appropriate visibility settings | QD | set after publishing, as the user chooses | ⬜ |
+| P1 | Publish to Posit Connect | QD | Posit Cloud: https://posit.cloud/spaces/854359/content/13558921 (Posit Cloud workspace, not Connect Cloud) | ⚠ published, but the link requires a Posit sign-in |
+| P2 | Interactive elements work | QD | code folding, code tools, table of contents | ⚠ not checked on the published page (login required) |
+| P3 | Appropriate visibility settings | QD | link redirects to the Posit login page when signed out | ⚠ not public |
 | P4 | Link to the GitHub repository | QD | callout at the top of the report (`SareepSP/regression-analysis-assignment`) | ✅ (link live) |
 | G1 | Public repo named `regression-analysis-assignment` | GH | https://github.com/SareepSP/regression-analysis-assignment (public; commit 7f005f4) | ✅ |
 | G2 | All R scripts | GH / CQ | `R/00`–`R/08` | ✅ (ready to commit) |
 | G3 | Raw data files | GH | `data/raw/*.csv` (kept by `.gitignore`) | ✅ (ready to commit) |
 | G4 | Documentation of the data generation | GH / DG | `data/README.md`; README.md | ✅ (ready to commit) |
-| G5 | (Rubric) professional README | GH | `README.md` (purpose, members, reproduction, file map) | ⚠ Posit link to fill in |
+| G5 | (Rubric) professional README | GH | `README.md` (purpose, members, reproduction, file map) | ✅ (Posit link added; it requires a sign-in) |
 | C1 | (Rubric) organised, commented code, consistent style | CQ | numbered scripts, header blocks, tidyverse style | ✅ |
 
 ## Flags
@@ -85,4 +85,4 @@ Quarto Document (QD) 12.5%, GitHub Repository (GH) 2.5%.
 2. **Repository name:** the user chose the required name `regression-analysis-assignment` (2026-12-21). The
    existing GitHub repo must be renamed on github.com before the push.
 3. **Due date:** the brief shows *Sunday, 20 December 2026, 11:00 PM*.
-4. **Publishing is pending** (P1–P3): it waits for the user's go-ahead. The GitHub push is done.
+4. **Publishing is incomplete** (P1–P3): the report is on Posit Cloud, but the link opens a login page for anyone who is not signed in. The GitHub push is done.

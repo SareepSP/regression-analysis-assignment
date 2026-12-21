@@ -11,7 +11,7 @@ This repository currently contains **Dataset 1: multiple linear regression**:
 > **Note:** the **logistic regression part (Dataset 2: depression)** will be added to this repository
 > later.
 
-- **Report (Posit Connect):** _link to be added after publishing_
+- **Report (Posit Cloud):** <https://posit.cloud/spaces/854359/content/13558921> (requires a Posit Cloud sign-in; the self-contained `regression-analysis.html` in this repo is the same report)
 - **Report source:** [`regression-analysis.qmd`](regression-analysis.qmd). The rendered, self-contained
   copy is [`regression-analysis.html`](regression-analysis.html).
 

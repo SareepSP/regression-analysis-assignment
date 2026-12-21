@@ -267,7 +267,7 @@ Script: `R/06_results.R` (gtsummary + gt + ggplot2/patchwork). Run: `Rscript R/0
   - A dry run in a scratch copy would commit 95 files (15 MB).
   - The GitHub CLI is not installed: the user creates the empty repo on github.com, then runs the commands
     after their go-ahead.
-- **Posit Connect ⬜** Target: Posit Connect Cloud
+- **Posit ⚠** Report on Posit Cloud (https://posit.cloud/spaces/854359/content/13558921), added to the README at the user's request. When signed out, the link redirects to the Posit login page, so it is not public. Connect Cloud publish via Quarto failed (connection reset) and was not retried to completion.
   (`quarto publish posit-connect-cloud regression-analysis.qmd`), to run after the user's go-ahead. Then:
   set visibility, check that the page opens, and add the link to the README.
 - **Requirement check:** `docs/06_requirements_check.md`, every brief item mapped to its rubric component,
@@ -300,4 +300,4 @@ Script: `R/06_results.R` (gtsummary + gt + ggplot2/patchwork). Run: `Rscript R/0
   Repo name given by the user (Modelling-of-Linear-Regression) differed from the brief; flagged.
 - 2026-12-21: User chose the required repo name: report link now https://github.com/SareepSP/regression-analysis-assignment (re-rendered clean).
 - 2026-12-21: Pushed to https://github.com/SareepSP/regression-analysis-assignment (commit 7f005f4; force-push replaced the default GitHub README, as the user approved).
-- 2026-12-21: Next: user go-ahead for the Posit Connect Cloud publish; then visibility, link in README.
+- 2026-12-21: Posit Cloud link added to the README (user's choice); it requires a sign-in. Open: make it public or publish to Connect Cloud.

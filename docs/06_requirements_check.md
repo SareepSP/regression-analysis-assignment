@@ -69,8 +69,8 @@ Quarto Document (QD) 12.5%, GitHub Repository (GH) 2.5%.
 | P1 | Publish to Posit Connect | QD | Posit Connect Cloud, command prepared | ⬜ |
 | P2 | Interactive elements work | QD | code folding, code tools, table of contents (check after publishing) | ⬜ |
 | P3 | Appropriate visibility settings | QD | set after publishing, as the user chooses | ⬜ |
-| P4 | Link to the GitHub repository | QD | callout at the top of the report (`SareepSP/regression-analysis-assignment`) | ✅ (live once the repo is renamed and pushed) |
-| G1 | Public repo named `regression-analysis-assignment` | GH | `SareepSP/regression-analysis-assignment` (user renames the existing repo on GitHub) | ⬜ rename on GitHub, then push after the go-ahead |
+| P4 | Link to the GitHub repository | QD | callout at the top of the report (`SareepSP/regression-analysis-assignment`) | ✅ (link live) |
+| G1 | Public repo named `regression-analysis-assignment` | GH | https://github.com/SareepSP/regression-analysis-assignment (public; commit 7f005f4) | ✅ |
 | G2 | All R scripts | GH / CQ | `R/00`–`R/08` | ✅ (ready to commit) |
 | G3 | Raw data files | GH | `data/raw/*.csv` (kept by `.gitignore`) | ✅ (ready to commit) |
 | G4 | Documentation of the data generation | GH / DG | `data/README.md`; README.md | ✅ (ready to commit) |
@@ -85,4 +85,4 @@ Quarto Document (QD) 12.5%, GitHub Repository (GH) 2.5%.
 2. **Repository name:** the user chose the required name `regression-analysis-assignment` (2026-12-21). The
    existing GitHub repo must be renamed on github.com before the push.
 3. **Due date:** the brief shows *Sunday, 20 December 2026, 11:00 PM*.
-4. **Publishing and pushing are pending** (P1–P3, G1): they wait for the user's go-ahead.
+4. **Publishing is pending** (P1–P3): it waits for the user's go-ahead. The GitHub push is done.

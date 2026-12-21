@@ -299,4 +299,5 @@ Script: `R/06_results.R` (gtsummary + gt + ggplot2/patchwork). Run: `Rscript R/0
 - 2026-12-21: References verified (DOI/WorldCat); NHMS claim removed (unverified). Report rendered cleanly.
   Repo name given by the user (Modelling-of-Linear-Regression) differed from the brief; flagged.
 - 2026-12-21: User chose the required repo name: report link now https://github.com/SareepSP/regression-analysis-assignment (re-rendered clean).
-- 2026-12-21: Next: user go-ahead for git push and Posit Connect Cloud publish; then visibility, link in README.
+- 2026-12-21: Pushed to https://github.com/SareepSP/regression-analysis-assignment (commit 7f005f4; force-push replaced the default GitHub README, as the user approved).
+- 2026-12-21: Next: user go-ahead for the Posit Connect Cloud publish; then visibility, link in README.

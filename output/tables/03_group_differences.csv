@@ -1,0 +1,4 @@
+variable,mean_not_obese,mean_obese,welch_t_p,wilcoxon_p,diff_obese_minus_not
+qol,67.63,47.88,3.687e-26,0,-19.75
+years_working,15.64,18.98,0.001341,0.001882,3.338
+phys_activity,5.088,3.889,2.945e-6,1.361e-6,-1.199

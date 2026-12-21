@@ -1,0 +1,2 @@
+rule,interaction_b,interaction_p,partial_f,partial_f_p,final_model
+keep phys_activity:obesity only if two-sided p < 0.05,1.203651807232205,0.06185464753331853,3.50683343041823,0.06185464753331853,Model 1

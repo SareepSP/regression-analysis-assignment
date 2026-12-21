@@ -1,0 +1,32 @@
+# ---- R --------------------------------------------------------------------
+.Rhistory
+.RData
+.Rapp.history
+.Ruserdata
+.Rproj.user/
+*.Rproj
+rsconnect/
+
+# ---- Quarto / knitr (temporary render files) ---------------------------------
+/.quarto/
+*_files/
+*.knit.md
+*.utf8.md
+*_cache/
+*.log
+
+# ---- Course material: lecture notes and the assignment brief are not ours to publish
+*.pdf
+
+# ---- Editors, OS and local tool settings ---------------------------------------
+.claude/
+.vscode/
+.positron/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+
+# ---- Keep the raw data (explicitly, in case a broader rule is added later) ----
+!data/raw/
+!data/raw/*.csv

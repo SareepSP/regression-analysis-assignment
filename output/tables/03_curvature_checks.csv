@@ -1,0 +1,4 @@
+y,x,quadratic_coef,quadratic_p,r2_linear,r2_quadratic
+qol,years_working,0.01423,0.06716,0.04614,0.05417
+qol,phys_activity,-0.062,0.6425,0.2177,0.2181
+phys_activity,years_working,0.001127,0.3083,0.01527,0.01784

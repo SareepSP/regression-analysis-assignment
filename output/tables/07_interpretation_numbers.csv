@@ -1,0 +1,23 @@
+key,section,quantity,estimate,conf.low,conf.high,how
+m1_years_per10,2 Main effects,"Model 1: years working, per 10 years",-1.6479464784897786,-2.8559457347668724,-0.43994722221268445,10 x Model 1 coefficient and its 95% CI
+m1_activity_per2,2 Main effects,"Model 1: physical activity, per 2 points",4.892419787818707,3.797243355937157,5.987596219700256,2 x Model 1 coefficient and its 95% CI
+m2_slope_notobese_per2,4 Interaction,"Model 2: activity slope in not obese, per 2 points",4.297574422697816,3.0398478876641484,5.555300957731484,2 x emtrends slope (04_simple_slopes.csv)
+m2_slope_obese_per2,4 Interaction,"Model 2: activity slope in obese, per 2 points",6.7048780371621834,4.51113656580646,8.898619508517907,2 x emtrends slope (04_simple_slopes.csv)
+mid_fixed,6 Practical significance,"MID, fixed convention (QoL points)",5,NA,NA,Assumed convention for a 0-100 QoL scale (reference to verify)
+sd_qol,6 Practical significance,SD of QoL in the sample,14.877405011870115,NA,NA,sd(qol) over all 400 participants
+mid_halfsd,6 Practical significance,"MID, half-SD rule (QoL points)",7.4387025059350576,NA,NA,0.5 x sd(qol) (distribution-based rule; reference to verify)
+pred_notobese_ci,10 Prediction,"Model 1: predicted mean QoL, 15 y, activity 5, not obese (95% CI)",67.52126935269987,66.265066133569,68.77747257183076,"predict(m1, interval = 'confidence')"
+pred_obese_ci,10 Prediction,"Model 1: predicted mean QoL, 15 y, activity 5, obese (95% CI)",51.25417971022494,48.845639587892286,53.66271983255759,"predict(m1, interval = 'confidence')"
+pred_notobese_pi,10 Prediction,"Model 1: one new person, 15 y, activity 5, not obese (95% PI)",67.52126935269987,45.501521905647365,89.54101679975238,"predict(m1, interval = 'prediction')"
+pred_obese_pi,10 Prediction,"Model 1: one new person, 15 y, activity 5, obese (95% PI)",51.25417971022494,29.138748522361862,73.36961089808801,"predict(m1, interval = 'prediction')"
+pred_diff,10 Prediction,Model 1: obese minus not obese at the same covariates,-16.267089642474936,-18.981450069222735,-13.552729215727137,difference of the two predictions = obesity coefficient (no interaction in Model 1)
+n_notobese_lt2,11 Limitations,"n not obese, activity < 2",21,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+n_notobese_2to7.5,11 Limitations,"n not obese, activity 2 to < 7.5",245,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+n_notobese_ge7.5,11 Limitations,"n not obese, activity >= 7.5",42,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+n_obese_lt2,11 Limitations,"n obese, activity < 2",18,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+n_obese_2to7.5,11 Limitations,"n obese, activity 2 to < 7.5",69,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+n_obese_ge7.5,11 Limitations,"n obese, activity >= 7.5",5,NA,NA,"count of participants, cut(phys_activity, c(-Inf, 2, 7.5, Inf), right = FALSE)"
+gap_change_2.5_to_7.5,4 Interaction,Model 2: change in obesity gap from activity 2.5 to 7.5 (QoL points),6.018259036161023,NA,NA,gap(7.5) - gap(2.5) from 04_obesity_gaps.csv (= 5 x interaction b)
+red_sigma,9 Truth recovery,Model 2 without planted rows: residual SD (95% CI),10.523427382816525,9.834736279551478,11.316628851725547,"sigma() of the refit without ids 74, 80, 331, 377; chi-square CI, same method as 04_models.R"
+red_gap_5,9 Truth recovery,Model 2 without planted rows: obesity gap at activity 5 (95% CI),-14.681393473125423,-17.47690761321789,-11.885879333032955,"b_obese + a x b_int from the refit without ids 74, 80, 331, 377; SE from vcov()"
+red_gap_7.5,9 Truth recovery,Model 2 without planted rows: obesity gap at activity 7.5 (95% CI),-10.244491184295958,-15.18025339651012,-5.308728972081797,"b_obese + a x b_int from the refit without ids 74, 80, 331, 377; SE from vcov()"

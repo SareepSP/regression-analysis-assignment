@@ -1,0 +1,3 @@
+model,cook,leverage,dfbetas_any,rstudent_gt_3,any_main,all_three_main,cut_cook,cut_dfbetas,cut_leverage
+Model 1,22,14,61,3,67,6,0.01,0.1,0.02
+Model 2,15,30,64,3,82,10,0.01,0.1,0.025

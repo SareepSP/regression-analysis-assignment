@@ -1,0 +1,7 @@
+model,term,vif,flag_vif_gt_10
+Model 1,years_working,1.032069633026002,FALSE
+Model 1,phys_activity,1.0713760048172458,FALSE
+Model 1,obesity,1.0799525324930805,FALSE
+"Model 2 (phys_activity centred, GVIF per predictor)",years_working,1.0334243832237706,FALSE
+"Model 2 (phys_activity centred, GVIF per predictor)",phys_activity_c,1.0334243832237706,FALSE
+"Model 2 (phys_activity centred, GVIF per predictor)",obesity,1.0334243832237706,FALSE

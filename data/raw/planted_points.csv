@@ -1,0 +1,5 @@
+id,label,years_working,phys_activity,obesity,k_sigma,qol,true_mean_qol,deviation_from_true_mean,original_years_working,original_phys_activity,original_obesity,original_qol,expected_role
+74,P1,38.5,9.8,obese,-3,39.5,69.5,-30,10,4.4,not obese,64.8,high leverage + large negative residual -> pulls interaction down
+80,P2,0.5,0.2,not obese,3.5,97.2,62.2,35,33.5,3.1,not obese,63.1,covariate-space corner + large positive residual -> pulls activity slope down
+331,P3,2,0.4,obese,3,69.2,39.2,30,17,7.9,not obese,61.5,"obese, inactive, high QoL -> shrinks obesity gap, pulls interaction down"
+377,P4,15,5,not obese,-5,17.2,67.2,-50,22.3,7.7,not obese,71.6,"outlier with low leverage -> large residual, little influence"

@@ -1,0 +1,10 @@
+type,variable,detail,ids
+"outlier (1.5 x IQR, overall)",qol,"1 value(s) outside [21.0, 105.5]: 17.2",377
+extreme value (|z| > 3),qol,1 value(s): 17.2,377
+outlier within group (not obese),qol,"1 value(s) outside [35.0, 101.1]: 17.2",377
+outlier within group (obese),qol,"1 value(s) outside [9.5, 84.7]: 90.4",88
+group imbalance,obesity,obese 92 (23.0%) vs not obese 308; ratio 3.3 : 1,NA
+sparse covariate region,phys_activity x obesity,obese with activity >= 8: 4; obese with activity <= 1: 7. Obese-group slope ends rest on few points; Model 2's obesity coefficient (at activity 0) is an extrapolation.,NA
+covariate differs by obesity,years_working,"mean 18.98 (obese) vs 15.64 (not obese), Welch p = 0.00134. Crude obesity effect partly reflects this.",NA
+covariate differs by obesity,phys_activity,"mean 3.89 (obese) vs 5.09 (not obese), Welch p = 2.95e-06. Crude obesity effect partly reflects this.",NA
+possible interaction (descriptive),qol ~ phys_activity by obesity,crude activity slope: 2.23 (not obese) vs 3.37 (obese),NA

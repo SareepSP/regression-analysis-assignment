@@ -1,0 +1,4 @@
+var1,var2,pearson_r,pearson_p,pearson_ci_low,pearson_ci_high,spearman_rho,spearman_p,primary_method,primary_r,strength,direction
+qol,years_working,-0.2148,1.47e-5,-0.3064,-0.1193,-0.2078,2.793e-5,pearson,-0.2148,weak,negative
+qol,phys_activity,0.4666,5.1489999999999996e-23,0.3862,0.5399,0.4734,9.940999999999999e-24,pearson,0.4666,moderate,positive
+years_working,phys_activity,-0.1236,0.01339,-0.219,-0.02583,-0.1263,0.01147,pearson,-0.1236,weak,negative

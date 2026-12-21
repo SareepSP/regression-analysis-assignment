@@ -1,0 +1,9 @@
+model,planted_label,id,cooks_d,leverage,rstudent,breaches
+Model 1,P1,74,0.039760341490535055,0.04691214559377607,-1.8026395683005594,"Cook; Leverage; DFBETAS((Intercept), years_working, phys_activity, obesityobese)"
+Model 1,P2,80,0.08625110182668816,0.026819210029831213,3.5909781160253162,"Cook; Leverage; DFBETAS((Intercept), years_working, phys_activity, obesityobese); |rstudent|>3"
+Model 1,P3,331,0.044343275484763627,0.028590234844639576,2.4706845990361184,"Cook; Leverage; DFBETAS((Intercept), years_working, phys_activity, obesityobese)"
+Model 1,P4,377,0.01663952201838674,0.00326520827648638,-4.621924318377571,"Cook; DFBETAS((Intercept), obesityobese); |rstudent|>3"
+Model 2,P1,74,0.1398051800433123,0.11078156834954779,-2.3827217824403144,"Cook; Leverage; DFBETAS((Intercept), years_working, obesityobese, phys_activity:obesityobese)"
+Model 2,P2,80,0.07761140010517902,0.03209783741419653,3.46820934123319,"Cook; Leverage; DFBETAS((Intercept), years_working, phys_activity, obesityobese, phys_activity:obesityobese); |rstudent|>3"
+Model 2,P3,331,0.08198475171153595,0.05052245904413946,2.7994848985713663,"Cook; Leverage; DFBETAS((Intercept), years_working, obesityobese, phys_activity:obesityobese)"
+Model 2,P4,377,0.013419012386811442,0.003267101949460851,-4.6404257942122475,Cook; |rstudent|>3

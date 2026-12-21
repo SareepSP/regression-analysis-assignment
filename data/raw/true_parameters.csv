@@ -1,0 +1,22 @@
+component,parameter,lm_term,value,description
+outcome,b0,(Intercept),62,"qol for not obese, 0 years working, phys_activity 0"
+outcome,b1,years_working,-0.25,change in qol per year working
+outcome,b2,phys_activity,1.8,change in qol per activity point (not obese)
+outcome,b3,obesityobese,-24,obese minus not obese at phys_activity 0
+outcome,b4,phys_activity:obesityobese,2.4,extra activity slope in obese (obese slope = b2 + b4)
+outcome,sigma,NA,10,residual SD of qol before clipping
+years_working,shape1,NA,1.6,"years_working = 40 * Beta(shape1, shape2)"
+years_working,shape2,NA,2.4,"years_working = 40 * Beta(shape1, shape2)"
+phys_activity,logit_intercept,NA,0.2,logit of mean activity proportion at 0 years
+phys_activity,logit_slope_years,NA,-0.015,change in logit mean activity per year working
+phys_activity,precision_phi,NA,5,Beta precision (higher = less spread)
+obesity,target_prevalence,NA,0.25,expected proportion obese
+obesity,logit_intercept,NA,-1.2759,"calibrated; log-odds at phys_activity 5, years 15"
+obesity,logit_phys_activity,NA,-0.25,log-odds change per activity point (centred at 5)
+obesity,logit_years_working,NA,0.03,log-odds change per year (centred at 15)
+design,seed,NA,20261221,set.seed() value
+design,n,NA,400,number of observations
+design,n_clipped_at_0,NA,0,simulated qol values set to 0
+design,n_clipped_at_100,NA,0,simulated qol values set to 100
+design,n_planted,NA,4,rows overwritten with planted unusual values (see planted_points.csv)
+design,simulated_power_b4,NA,0.9,"approx. power to detect b4 at alpha 0.05, n = 400, with planted points (600 simulated datasets)"

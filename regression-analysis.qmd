@@ -1,0 +1,824 @@
+---
+title: "Physical Activity, Obesity and Quality of Life in Working Adults"
+subtitle: "GDT500 Multivariable Analysis — Statistical Analysis Assignment, Dataset 1 (multiple linear regression)"
+author:
+  - name: "Dr. Mohd Sharif bin Mohd Ali (24203196)"
+  - name: "Dr. Nurul Nadjwa binti Mohamed Shokri (24203297)"
+  - name: "Dr. Lailatul Nur binti Noor Azmi (24203200)"
+  - name: "Dr. Nur Ainatun Nadrah binti Mizam (24203207)"
+date: "2026-12-21"
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    toc-location: left
+    number-sections: true
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    embed-resources: true
+    theme: cosmo
+    fig-align: center
+    tbl-cap-location: top
+    fig-cap-location: bottom
+    link-external-newwindow: true
+bibliography: references.bib
+link-citations: true
+execute:
+  echo: true
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    comment: ""
+    out.width: "100%"
+---
+
+```{r}
+#| label: setup
+#| include: false
+# -----------------------------------------------------------------------------
+# This report does not refit anything. It reads the outputs saved by the
+# analysis scripts (R/00 to R/07, run in that order) so that every number in the
+# text is the number in the saved tables. Run order and file map: README.md.
+# -----------------------------------------------------------------------------
+library(dplyr)
+library(readr)
+library(gt)
+library(gtsummary)
+library(knitr)
+
+repo_url <- "https://github.com/SareepSP/regression-analysis-assignment"
+
+# ---- Formatting helpers (all inline numbers go through these) ----------------
+fm  <- function(x, d = 2) sub("^-", "\u2212", formatC(x, format = "f", digits = d))   # true minus sign
+pv  <- function(p) ifelse(p < 0.001, "p < 0.001", paste0("p = ", formatC(p, format = "f", digits = 3)))
+ci  <- function(lo, hi, d = 2) paste0("95% CI ", fm(lo, d), " to ", fm(hi, d))
+pct <- function(x, d = 1) paste0(formatC(x, format = "f", digits = d), "%")
+
+# ---- Saved outputs -------------------------------------------------------------
+tab <- function(name) read_csv(file.path("output/tables", paste0(name, ".csv")), show_col_types = FALSE)
+
+qol     <- readRDS("data/processed/qol_clean.rds")
+models  <- readRDS("output/models.rds")
+truep   <- read_csv("data/raw/true_parameters.csv", show_col_types = FALSE)
+planted <- read_csv("data/raw/planted_points.csv", show_col_types = FALSE)
+reg     <- read_csv("output/tables/06_registry.csv", show_col_types = FALSE)
+
+design  <- tab("00_design_check")
+checks  <- tab("02_data_checks")
+desc    <- tab("03_descriptives_continuous")
+gdif    <- tab("03_group_differences")
+cor3    <- tab("03_correlations")
+curv    <- tab("03_curvature_checks")
+freq    <- tab("03_frequency_obesity")
+ssc     <- tab("03_sample_size_check")
+crude   <- tab("04_crude")
+m1c     <- tab("04_model1_coefs")
+m2c     <- tab("04_model2_coefs")
+conf    <- tab("04_confounding")
+fit     <- tab("04_model_fit")
+anv     <- tab("04_anova_m1_m2") %>% filter(model == "Model 2")
+final   <- tab("04_final_model")
+slopes  <- tab("04_simple_slopes")
+gaps    <- tab("04_obesity_gaps")
+truth   <- tab("04_truth_comparison")
+tests   <- tab("05_assumption_tests")
+vif     <- tab("05_vif")
+counts  <- tab("05_influence_counts")
+flagged <- tab("05_influence_flagged")
+sens    <- tab("05_sensitivity_planted_removed")
+caut    <- tab("05_caution_all_flagged_removed")
+n07     <- tab("07_interpretation_numbers")
+
+# ---- Lookup helpers -------------------------------------------------------------
+cap  <- function(label) reg$caption[reg$label == label]                 # registry captions
+tp   <- function(param, comp = "outcome") truep$value[truep$parameter == param & truep$component == comp]
+dv   <- function(group, var, stat) desc[[stat]][desc$group == group & desc$variable == var]
+gdp  <- function(v) gdif$welch_t_p[gdif$variable == v]
+crv  <- function(a, b, col = "pearson_r") cor3[[col]][cor3$var1 == a & cor3$var2 == b]
+co   <- function(tb, term, col = "estimate") tb[[col]][tb$term == term]
+fs   <- function(m, col) fit[[col]][fit$model == m]
+tst  <- function(m, pat, col = "p.value") tests[[col]][tests$model == m & grepl(pat, tests$test)]
+cnt  <- function(m, col) counts[[col]][counts$model == m]
+sv   <- function(m, term, col) sens[[col]][sens$model == m & sens$term == term]
+sch  <- function(m, term) 100 * (sv(m, term, "b_reduced") - sv(m, term, "b_full")) / abs(sv(m, term, "b_full"))
+k7   <- function(key, col = "estimate") n07[[col]][n07$key == key]
+slp  <- function(g, col = "estimate") slopes[[col]][slopes$obesity == g]
+gap  <- function(a, col = "estimate") gaps[[col]][gaps$phys_activity == a]
+dsg  <- function(d, pl, col) design[[col]][design$design == d & design$planted == pl]
+tr   <- function(m, q, col) truth[[col]][truth$model == m & truth$quantity == q]
+
+n       <- nrow(qol)
+n_obese <- freq$n[freq$obesity == "obese"]
+alpha   <- 0.05                         # pre-set significance level (IMPLEMENTATION.md)
+m2_flag <- flagged %>% filter(model == "Model 2") %>% arrange(desc(cooks_d))
+top_unplanted <- m2_flag %>% filter(!planted) %>% slice(1)
+tail_ids <- flagged %>% filter(model == "Model 1", breach_rstudent) %>% pull(id) %>% sort()
+truth_cov <- truth %>% filter(!is.na(ci_covers_true))
+
+# ---- Table and figure printers ----------------------------------------------------
+# Captions come from the chunk options (tbl-cap / fig-cap, read from the registry),
+# so the caption stored inside each gt object is removed to avoid printing it twice.
+show_tbl <- function(label) {
+  x <- readRDS(file.path("output/tables", paste0(label, ".rds")))
+  if (inherits(x, "gtsummary")) x <- as_gt(x)
+  rm_caption(x)
+}
+show_fig <- function(label) include_graphics(file.path("output/figures", paste0(label, ".png")))
+```
+
+# Group members {.unnumbered}
+
+| No. | Name | Matric number |
+|---|---|---|
+| 1 | Dr. Mohd Sharif bin Mohd Ali | 24203196 |
+| 2 | Dr. Nurul Nadjwa binti Mohamed Shokri | 24203297 |
+| 3 | Dr. Lailatul Nur binti Noor Azmi | 24203200 |
+| 4 | Dr. Nur Ainatun Nadrah binti Mizam | 24203207 |
+
+::: {.callout-note}
+## Code and data
+
+All R scripts, the raw data and the data-generation documentation are in the GitHub repository:
+<`r repo_url`>. This document covers **Dataset 1 (linear regression)**; the logistic regression
+part (Dataset 2) will be added separately. The report reads the outputs saved by the analysis scripts,
+so every number in the text comes directly from those files.
+:::
+
+# Introduction
+
+## Background
+
+Quality of life (QoL) among working adults depends on health behaviours, body weight and the cumulative
+demands of working life. Cross-sectional studies consistently link higher physical activity to better
+health-related QoL [@bize2007], and obesity is consistently associated with lower health-related QoL
+[@kolotkin2017]. The "fitness versus fatness" literature suggests that fitness attenuates the
+adverse risk associated with obesity, although that evidence concerns mortality rather than QoL
+[@barry2014]. Whether physical activity is *more* strongly associated with QoL in obese than in non-obese
+adults is therefore a plausible question of effect modification. Years of working may be related both to
+activity and to QoL, and is treated as a potential confounder.
+
+## Research question
+
+Among working adults, is physical activity associated with quality of life after accounting for years
+of working and obesity status, and does obesity modify the association between physical activity and
+quality of life?
+
+## Objectives
+
+**General objective.** To determine the factors associated with QoL among working adults, and to examine
+whether obesity modifies the association between physical activity and QoL.
+
+**Specific objectives.**
+
+1. To determine the crude (unadjusted) association between each of years working, physical activity
+   score and obesity status and QoL score.
+2. To determine the adjusted association of each factor with QoL score, controlling for the other two
+   (Model 1: main effects).
+3. To determine whether obesity modifies the association between physical activity and QoL score, using
+   a physical activity × obesity interaction term (Model 2).
+4. To compare the main-effects model (Model 1) with the interaction model (Model 2) and identify the model
+   that best explains QoL.
+
+## Hypotheses
+
+All tests are two-sided at α = `r alpha`. β denotes the population regression coefficient of the named term.
+
+| Analysis | H~0~ | H~1~ |
+|---|---|---|
+| Crude, each covariate alone | No association between the covariate and QoL (β = 0) | An association exists (β ≠ 0) |
+| Model 1, each covariate | Controlling for the other two covariates, no association with QoL (β = 0) | Controlling for the other two, an association exists (β ≠ 0) |
+| Model 2, interaction | Obesity does not modify the physical activity–QoL association (β~PA×obese~ = 0) | The activity slope differs between obese and non-obese adults (β~PA×obese~ ≠ 0) |
+| Each model, global F-test | All slope coefficients are zero (population R² = 0) | At least one slope coefficient is non-zero |
+
+The interaction has one degree of freedom, so its t-test is equivalent to the partial F-test of Model 2
+against Model 1 (F = t²), which also addresses specific objective 4. In Model 2 the physical activity
+coefficient is the slope in non-obese adults, and the obesity coefficient is the obese − non-obese
+difference at a physical activity score of 0.
+
+## Study variables and expected directions
+
+| Variable | Role | Type | Units / levels | Expected association with QoL |
+|---|---|---|---|---|
+| `qol` | Outcome | Continuous | Score 0–100 (higher = better) | — |
+| `phys_activity` | Main exposure | Continuous | Score 0–10 (higher = more active) | Positive [@bize2007] |
+| `obesity` | Covariate and effect modifier | Binary factor | "not obese" (reference), "obese" | Negative [@kolotkin2017] |
+| `years_working` | Potential confounder | Continuous | Years, 0–40 | Negative (cumulative occupational strain; hypothesised) |
+| `phys_activity × obesity` | Effect modification | Product term | — | Positive: steeper activity slope in obese adults |
+
+# Part A: Data Generation
+
+## Method
+
+Dataset 1 was simulated in R by `R/01_generate_data.R` with `set.seed(`r format(tp("seed", "design"), scientific = FALSE)`)` and
+n = `r tp("n", "design")`. The context is working adults. Covariates were drawn first and the outcome was
+then generated from a linear model with an interaction:
+
+1. **Years working** = 40 × Beta(`r tp("shape1", "years_working")`, `r tp("shape2", "years_working")`):
+   bounded at 0 and 40 and right-skewed, because early- and mid-career workers outnumber those near
+   retirement.
+2. **Physical activity score** = 10 × Beta with mean logit⁻¹(`r tp("logit_intercept", "phys_activity")`
+   `r fm(tp("logit_slope_years", "phys_activity"), 3)` × years) and precision φ =
+   `r tp("precision_phi", "phys_activity")`, so activity declines gently with years of working.
+3. **Obesity** ~ Bernoulli(p), with logit(p) = `r fm(tp("logit_intercept", "obesity"), 3)`
+   `r fm(tp("logit_phys_activity", "obesity"))` × (activity − 5) + `r tp("logit_years_working", "obesity")`
+   × (years − 15). The intercept was calibrated numerically to an expected prevalence of
+   `r pct(100 * tp("target_prevalence", "obesity"), 0)`, an illustrative value for working adults. Less
+   active and longer-working people are therefore more often obese, which makes the covariates mildly
+   correlated, as they would be in real data.
+4. **QoL** = β~0~ + β~1~·years + β~2~·activity + β~3~·obese + β~4~·activity·obese + ε, with
+   ε ~ N(0, `r tp("sigma")`²), then clipped to the 0–100 range. Clipping changed
+   `r tp("n_clipped_at_0", "design")` values at 0 and `r tp("n_clipped_at_100", "design")` at 100.
+
+The data-generation code was drafted with the assistance of a generative AI tool (Claude, Anthropic), as
+the assignment permits. The team specified the design, reviewed every parameter and checked the output.
+
+## Parameters and their justification
+
+```{r}
+#| label: tbl-parameters
+#| tbl-cap: "True parameters of the outcome model used to simulate Dataset 1 (data/raw/true_parameters.csv), with the reason for each value."
+# Justifications are built from the true values so the text cannot drift from the CSV
+why <- c(
+  "(Intercept)" = "Mean QoL of a non-obese new worker with no activity: moderate, leaving room on the 0-100 scale.",
+  "years_working" = sprintf("Small decline with working life: 10 years lowers QoL by %s points.",
+                            fm(abs(10 * tp("b1")), 1)),
+  "phys_activity" = sprintf("Moderate benefit in non-obese adults: %s points per activity point.", tp("b2")),
+  "obesityobese" = sprintf("Large deficit at zero activity, set to %s x b4 so the two lines meet at activity %s.",
+                           tp("b3") / tp("b4"), -tp("b3") / tp("b4")),
+  "phys_activity:obesityobese" = sprintf("Activity helps obese adults more: their slope is %s + %s = %s points.",
+                                         tp("b2"), tp("b4"), tp("b2") + tp("b4")),
+  "NA" = "Residual SD: individual variation not explained by the covariates (true model explains a moderate share).")
+truep %>%
+  filter(component == "outcome") %>%
+  mutate(term = ifelse(is.na(lm_term), "NA", lm_term),
+         Justification = unname(why[term]),
+         Term = ifelse(term == "NA", "Residual SD (\u03c3)", lm_term)) %>%
+  select(Parameter = parameter, Term, `True value` = value, Meaning = description, Justification) %>%
+  gt() %>%
+  tab_options(table.font.size = px(13))
+```
+
+@tbl-parameters gives the outcome-model parameters. The full parameter list, including the covariate
+distributions, is in `data/raw/true_parameters.csv`, and the generation process is documented in
+`data/README.md` in the repository.
+
+## Design check and the reason for revision
+
+A first version of the generator (v1) was checked by simulating many datasets with
+`R/00_design_check.R` before any analysis. With the planted unusual points (below), the power to detect
+the interaction was only `r pct(100 * dsg("v1", "fixed", "power_b4"), 0)`, against
+`r pct(100 * dsg("v1", "none", "power_b4"), 0)` without them, and the mean interaction estimate was
+`r fm(dsg("v1", "fixed", "mean_b4_hat"), 2)`. In other words, the planted points would usually have hidden
+the effect modification the assignment asks us to study. The generator was therefore revised (v2: larger
+obesity gap and interaction, σ = `r tp("sigma")`, planted points closer to the data). The revision was
+based on the simulations, not on the result of this particular seed, and the seed was kept.
+
+```{r}
+#| label: tbl-design
+#| tbl-cap: "Design check: 600 simulated datasets per design (R/00_design_check.R). Power is the proportion of datasets in which the interaction was significant at alpha = 0.05; coverage is the proportion of 95% CIs that contained the true interaction."
+design %>%
+  transmute(Design = design, `Obesity b3` = b3, `Interaction b4` = b4, sigma,
+            `Planted rows` = recode(planted, fixed = "yes (v1 positions)", k = "yes (k \u00d7 \u03c3)", none = "no"),
+            `Mean b4 estimate` = mean_b4_hat, Power = power_b4, `CI coverage` = ci_coverage_b4,
+            mean_r2) %>%
+  gt() %>%
+  fmt_number(columns = c(`Mean b4 estimate`, Power, `CI coverage`, mean_r2), decimals = 3) %>%
+  cols_label(sigma = "\u03c3", mean_r2 = "Mean R\u00b2") %>%
+  tab_options(table.font.size = px(13))
+```
+
+For the final design (v2 with planted rows), the simulated power was
+`r pct(100 * dsg("v2", "k", "power_b4"), 1)`, the mean interaction estimate
+`r fm(dsg("v2", "k", "mean_b4_hat"))` (true value `r tp("b4")`) and CI coverage
+`r pct(100 * dsg("v2", "k", "ci_coverage_b4"), 0)` (@tbl-design). The planted points therefore still bias
+the interaction towards zero on average, and roughly one dataset in ten would miss it at α = `r alpha`.
+
+## Planted unusual observations (disclosure)
+
+To test the influence diagnostics in Part D, `r nrow(planted)` rows were overwritten after simulation with
+deliberately unusual values. Each planted QoL equals the true mean at its covariate values plus k × σ. These
+rows were **not** used to guide the analysis: Part D had to find them with Cook's distance, DFBETAS and
+leverage, and this list was consulted only afterwards.
+
+```{r}
+#| label: tbl-planted
+#| tbl-cap: "The four planted rows (data/raw/planted_points.csv): their values, distance from the true mean in residual SDs (k), and the role each was designed to play."
+planted %>%
+  select(Label = label, id, `Years working` = years_working, `Physical activity` = phys_activity,
+         Obesity = obesity, QoL = qol, `True mean QoL` = true_mean_qol, k = k_sigma,
+         `Designed role` = expected_role) %>%
+  gt() %>%
+  tab_options(table.font.size = px(13))
+```
+
+## Data import and checks
+
+The raw CSV was read with explicit column types, and obesity was set as a factor with "not obese" as the
+reference level (`R/02_read.R`). All `r nrow(checks)` import checks passed (`r sum(checks$pass)` of
+`r nrow(checks)`): no missing values, no duplicates, and every variable within its specified range.
+
+# Part B: Exploratory Data Analysis
+
+## Summary statistics
+
+```{r}
+#| label: tbl-descriptive
+#| tbl-cap: !expr cap("tbl-descriptive")
+show_tbl("tbl-descriptive")
+```
+
+Of the `r n` participants, `r n_obese` (`r pct(freq$percent[freq$obesity == "obese"])`) were obese
+(@tbl-descriptive), close to the `r pct(100 * tp("target_prevalence", "obesity"), 0)` target. Mean QoL
+was `r fm(dv("overall", "qol", "mean"), 1)` (SD `r fm(dv("overall", "qol", "sd"), 1)`; median
+`r fm(dv("overall", "qol", "median"), 1)`, IQR `r fm(dv("overall", "qol", "iqr"), 1)`). Mean QoL was
+`r fm(dv("not obese", "qol", "mean"), 1)` in non-obese and `r fm(dv("obese", "qol", "mean"), 1)` in obese
+participants (`r pv(gdp("qol"))`). The obese group had worked longer (mean
+`r fm(dv("obese", "years_working", "mean"), 1)` vs `r fm(dv("not obese", "years_working", "mean"), 1)`
+years; `r pv(gdp("years_working"))`) and was less active (mean
+`r fm(dv("obese", "phys_activity", "mean"), 1)` vs `r fm(dv("not obese", "phys_activity", "mean"), 1)`;
+`r pv(gdp("phys_activity"))`). These differences mean that the crude obesity–QoL difference partly
+reflects years and activity, which motivates the adjusted models.
+
+## Visualisations
+
+```{r}
+#| label: fig-eda
+#| fig-cap: !expr cap("fig-eda")
+show_fig("fig-eda")
+```
+
+@fig-eda shows the following:
+
+- **Distributions (A–C).** QoL was roughly symmetric (skewness `r fm(dv("overall", "qol", "skewness"))`).
+  Years working was mildly right-skewed (skewness `r fm(dv("overall", "years_working", "skewness"))`), as
+  designed. Physical activity was close to symmetric (skewness `r fm(dv("overall", "phys_activity", "skewness"))`).
+- **By obesity (D–F, I).** The box plots show the QoL gap and the group differences in years and activity
+  described above. The bar plot shows the
+  `r fm(freq$n[freq$obesity == "not obese"] / n_obese, 1)` : 1 imbalance between the groups.
+- **Scatter plots (G–H).** QoL declined weakly with years working and rose with physical activity. The
+  within-group least-squares lines in panel H were steeper in obese participants
+  (`r fm(coef(lm(qol ~ phys_activity, data = subset(qol, obesity == "obese")))[[2]])` vs
+  `r fm(coef(lm(qol ~ phys_activity, data = subset(qol, obesity == "not obese")))[[2]])` points per
+  activity point; computed here from `data/processed/qol_clean.rds`). This is a first descriptive hint of
+  effect modification.
+- **Unusual values.** Id 377 (QoL `r qol$qol[qol$id == 377]`) was the only overall outlier by the
+  1.5 × IQR rule. Id 88 was an outlier within the obese group (QoL `r qol$qol[qol$id == 88]`).
+
+```{r}
+#| label: fig-scatter
+#| fig-cap: !expr cap("fig-scatter")
+show_fig("fig-scatter")
+```
+
+@fig-scatter shows every pair of continuous variables. Panel C adds the pair of covariates: physical
+activity declined slightly with years working in both obesity groups. This is the weak covariate
+correlation built into the simulation, too small to cause multicollinearity.
+
+## Correlations
+
+```{r}
+#| label: tbl-correlation
+#| tbl-cap: !expr cap("tbl-correlation")
+show_tbl("tbl-correlation")
+```
+
+QoL correlated moderately with physical activity (r = `r fm(crv("qol", "phys_activity"))`,
+`r pv(crv("qol", "phys_activity", "pearson_p"))`) and weakly and negatively with years working
+(r = `r fm(crv("qol", "years_working"))`, `r pv(crv("qol", "years_working", "pearson_p"))`)
+(@tbl-correlation). The two continuous covariates were only weakly correlated (r =
+`r fm(crv("years_working", "phys_activity"))`, `r pv(crv("years_working", "phys_activity", "pearson_p"))`),
+so multicollinearity was not expected.
+
+Quadratic terms added to each bivariate relation were not significant (p =
+`r paste(formatC(curv$quadratic_p, format = "f", digits = 3), collapse = ", ")` for QoL–years,
+QoL–activity and activity–years). Straight-line terms were therefore used. The sample size comfortably
+exceeded common rules of thumb: Model 2 needs at least `r ssc$green_50_plus_8k_needed[2]` observations by
+the 50 + 8k rule [@green1991], and n = `r n` gives `r ssc$n_per_slope[2]` observations per slope
+[@harrell2015].
+
+# Part C: Regression Analysis
+
+## Model specification
+
+Both models were fitted by ordinary least squares with `lm()` in `R/04_models.R`, with "not obese" as the
+reference category:
+
+```{r}
+#| label: model-formulas
+formula(models$m1)
+formula(models$m2)
+```
+
+Crude (simple linear regression) estimates were obtained for each covariate alone, to assess confounding by
+the change-in-estimate approach: a change of more than 10% between the crude and the adjusted coefficient
+was taken to indicate confounding [@greenland1989; @mickey1989]. In Model 2, the activity slope in each
+obesity group and the obesity gap at activity scores of `r paste(gaps$phys_activity, collapse = ", ")`
+were estimated with `emmeans` [@R-emmeans], because the Model 2 main-effect coefficients are conditional
+on the reference values of the other term.
+
+## Pre-set model-selection rule
+
+Before the formal fits, the final model was defined by one rule: *`r final$rule`*. The interaction is a
+single term, so this is the same as the partial F-test of Model 2 against Model 1. The sensitivity
+analysis was also fixed in advance: refit both models without the four documented planted rows.
+
+## Model comparison
+
+```{r}
+#| label: tbl-modelcompare
+#| tbl-cap: !expr cap("tbl-modelcompare")
+show_tbl("tbl-modelcompare")
+```
+
+Adding the interaction raised R² from `r fm(fs("Model 1", "r2"), 3)` to `r fm(fs("Model 2", "r2"), 3)`
+(adjusted R² `r fm(fs("Model 1", "adj_r2"), 3)` to `r fm(fs("Model 2", "adj_r2"), 3)`). The partial F-test
+gave F(`r anv$df`, `r anv$res_df`) = `r fm(anv$f)`, `r pv(anv$p.value)` (@tbl-modelcompare). Because
+`r pv(final$interaction_p)` is not below α = `r alpha`, **`r final$final_model` is the final model**.
+Model 2 is still reported, because effect modification is a specific objective (Part E).
+
+# Part D: Model Checking
+
+## Assumptions
+
+```{r}
+#| label: tbl-assumptions
+#| tbl-cap: !expr cap("tbl-assumptions")
+show_tbl("tbl-assumptions")
+```
+
+```{r}
+#| label: fig-diagnostics-m1
+#| fig-cap: !expr cap("fig-diagnostics-m1")
+show_fig("fig-diagnostics-m1")
+```
+
+```{r}
+#| label: fig-diagnostics-m2
+#| fig-cap: !expr cap("fig-diagnostics-m2")
+show_fig("fig-diagnostics-m2")
+```
+
+The checks are summarised below (@tbl-assumptions; @fig-diagnostics-m1 and @fig-diagnostics-m2):
+
+- **Linearity:** the residual smoothers stayed close to zero across fitted values and each continuous
+  predictor.
+- **Independence:** holds by design. Each record is a separate participant with no clustering, and the
+  Durbin-Watson statistic was `r fm(tst("Model 1", "Durbin", "statistic"))` [@durbin1950].
+- **Equal variance:** the Breusch-Pagan test gave `r pv(tst("Model 1", "Breusch"))` for Model 1 and
+  `r pv(tst("Model 2", "Breusch"))` for Model 2 [@breusch1979].
+- **Multicollinearity:** VIFs were `r fm(min(vif$vif[vif$model == "Model 1"]))` to
+  `r fm(max(vif$vif[vif$model == "Model 1"]))`, far below the conventional threshold of 10 [@kutner2005].
+- **Normality:** a minor violation. The Shapiro-Wilk test gave `r pv(tst("Model 1", "Shapiro"))` for
+  Model 1 and `r pv(tst("Model 2", "Shapiro"))` for Model 2 [@shapiro1965]. The Q-Q plots stayed close to
+  the line apart from the tails, where `r length(tail_ids)` studentised residuals exceeded ±3 (ids
+  `r paste(tail_ids, collapse = ", ")`).
+
+## Influence analysis
+
+```{r}
+#| label: tbl-influence
+#| tbl-cap: !expr cap("tbl-influence")
+show_tbl("tbl-influence")
+```
+
+```{r}
+#| label: fig-influence-m1
+#| fig-cap: !expr cap("fig-influence-m1")
+show_fig("fig-influence-m1")
+```
+
+```{r}
+#| label: fig-influence-m2
+#| fig-cap: !expr cap("fig-influence-m2")
+show_fig("fig-influence-m2")
+```
+
+Influence was screened with three measures (`R/05_diagnostics.R`):
+
+- **Cook's distance** [@cook1977], cut-off `r fm(cnt("Model 1", "cut_cook"), 3)` (4/n);
+- **DFBETAS for every coefficient** [@belsley1980], cut-off ±`r fm(cnt("Model 1", "cut_dfbetas"))` (2/√n);
+- **leverage** [@hoaglin1978], cut-off 2p/n: `r fm(cnt("Model 1", "cut_leverage"), 3)` for Model 1 and
+  `r fm(cnt("Model 2", "cut_leverage"), 3)` for Model 2.
+
+`r cnt("Model 1", "any_main")` (Model 1) and `r cnt("Model 2", "any_main")` (Model 2) observations
+breached at least one cut-off, but only `r cnt("Model 1", "all_three_main")` and
+`r cnt("Model 2", "all_three_main")` breached all three. The largest Cook's distances in Model 2 were ids
+`r paste0(m2_flag$id[1:3], " (", fm(m2_flag$cooks_d[1:3], 3), ")", collapse = ", ")`. The largest
+unplanted value was id `r top_unplanted$id` (`r fm(top_unplanted$cooks_d, 3)`) (@tbl-influence,
+@fig-influence-m1, @fig-influence-m2).
+
+Only after this screening was the list of planted rows (@tbl-planted) consulted:
+
+- **The three highest-influence points were planted rows.** Ids
+  `r paste(sort(unique(flagged$id[flagged$planted & flagged$n_main_criteria == 3])), collapse = ", ")`
+  breached all three cut-offs.
+- **Id 377 had high Cook's distance but low leverage.** It was flagged mainly as an outlier, which matches
+  its designed role.
+
+```{r}
+#| label: tbl-sensitivity
+#| tbl-cap: !expr cap("tbl-sensitivity")
+show_tbl("tbl-sensitivity")
+```
+
+The pre-set sensitivity analysis refitted both models without the four planted rows (@tbl-sensitivity).
+The consequences for the conclusions are discussed in @sec-influence.
+
+# Part E: Results and Interpretation
+
+## Summary of the analysis
+
+The analysis examined the association between physical activity and QoL in `r n` simulated working adults,
+adjusting for years working and obesity, and whether obesity modifies that association. Under the pre-set
+rule (interaction `r pv(final$interaction_p)`, not below α = `r alpha`), **Model 1 is the final model**. It
+explained `r pct(100 * fs("Model 1", "r2"))` of the variance in QoL (R² = `r fm(fs("Model 1", "r2"), 3)`,
+adjusted R² = `r fm(fs("Model 1", "adj_r2"), 3)`; F(`r fs("Model 1", "df_num")`,
+`r fs("Model 1", "df_den")`) = `r fm(fs("Model 1", "f"), 1)`, `r pv(fs("Model 1", "f_p"))`).
+
+## Regression table
+
+```{r}
+#| label: tbl-regression
+#| tbl-cap: !expr cap("tbl-regression")
+show_tbl("tbl-regression")
+```
+
+## Main effects (Model 1)
+
+The adjusted estimates are in @tbl-regression:
+
+- **Physical activity:** for every 1-point higher physical activity score, QoL was higher by
+  `r fm(co(m1c, "phys_activity"))` points (`r ci(co(m1c, "phys_activity", "conf.low"), co(m1c, "phys_activity", "conf.high"))`),
+  `r pv(co(m1c, "phys_activity", "p.value"))`, holding years working and obesity constant. Per 2 activity
+  points, the difference was `r fm(k7("m1_activity_per2"))` points
+  (`r ci(k7("m1_activity_per2", "conf.low"), k7("m1_activity_per2", "conf.high"))`).
+- **Years working:** for every additional year of working, QoL was lower by
+  `r fm(abs(co(m1c, "years_working")))` points (b = `r fm(co(m1c, "years_working"))`;
+  `r ci(co(m1c, "years_working", "conf.low"), co(m1c, "years_working", "conf.high"))`),
+  `r pv(co(m1c, "years_working", "p.value"))`, holding activity and obesity constant. Per 10 years, the
+  difference was `r fm(k7("m1_years_per10"))` points
+  (`r ci(k7("m1_years_per10", "conf.low"), k7("m1_years_per10", "conf.high"))`).
+- **Obesity:** obese participants had QoL `r fm(abs(co(m1c, "obesityobese")))` points lower than
+  non-obese participants (b = `r fm(co(m1c, "obesityobese"))`;
+  `r ci(co(m1c, "obesityobese", "conf.low"), co(m1c, "obesityobese", "conf.high"))`),
+  `r pv(co(m1c, "obesityobese", "p.value"))`, holding years working and activity constant.
+
+All three associations were in the expected direction. The rescaled estimates were computed in
+`R/07_interpretation.R`.
+
+## Crude versus adjusted estimates
+
+| Covariate | Crude b (SLR) | Adjusted b (Model 1) | Change, % of adjusted b |
+|---|---|---|---|
+| Years working | `r fm(co(crude, "years_working"))` | `r fm(co(m1c, "years_working"))` | `r pct(conf$pct_change[conf$term == "years_working"])` |
+| Physical activity | `r fm(co(crude, "phys_activity"))` | `r fm(co(m1c, "phys_activity"))` | `r pct(conf$pct_change[conf$term == "phys_activity"])` |
+| Obesity | `r fm(co(crude, "obesityobese"))` | `r fm(co(m1c, "obesityobese"))` | `r pct(conf$pct_change[conf$term == "obesityobese"])` |
+
+All three estimates moved towards zero after mutual adjustment, and each change exceeded 10%. Each
+covariate therefore confounded the crude association of the others:
+
+- **Why the estimates shrank.** Obese participants had worked longer and were less active (Part B), and
+  years and activity were weakly correlated.
+- **Years working:** the crude association partly reflected the higher proportion of obese and less active
+  people among longer-serving workers, and more than half of it disappeared after adjustment.
+- **Confounding or mediation.** The change-in-estimate criterion cannot distinguish confounding from
+  mediation. If obesity lies on the causal pathway from activity to QoL, adjusting for it removes part of
+  the total effect of activity [@schisterman2009]. The adjusted activity coefficient is then best read as
+  the association at a given obesity status.
+
+## Interaction (Model 2)
+
+```{r}
+#| label: fig-interaction
+#| fig-cap: !expr cap("fig-interaction")
+show_fig("fig-interaction")
+```
+
+```{r}
+#| label: tbl-stratified
+#| tbl-cap: !expr cap("tbl-stratified")
+show_tbl("tbl-stratified")
+```
+
+- **The interaction term:** b = `r fm(co(m2c, "phys_activity:obesityobese"))`
+  (`r ci(co(m2c, "phys_activity:obesityobese", "conf.low"), co(m2c, "phys_activity:obesityobese", "conf.high"))`),
+  `r pv(co(m2c, "phys_activity:obesityobese", "p.value"))` (@tbl-regression).
+- **Activity slopes by group:** `r fm(slp("not obese"))` points per activity point
+  (`r ci(slp("not obese", "conf.low"), slp("not obese", "conf.high"))`) in non-obese and `r fm(slp("obese"))`
+  (`r ci(slp("obese", "conf.low"), slp("obese", "conf.high"))`) in obese participants (@tbl-stratified).
+- **The obesity gap narrowed as activity rose:** `r fm(gap(2.5), 1)` points at an activity score of 2.5,
+  `r fm(gap(5), 1)` at 5 and `r fm(gap(7.5), 1)` at 7.5 (@fig-interaction). That is a narrowing of
+  `r fm(k7("gap_change_2.5_to_7.5"), 1)` points.
+
+The direction agrees with the hypothesis that activity is more strongly associated with QoL in obese adults.
+However, the interaction **did not reach significance under the pre-set rule**, so it is reported as
+**borderline evidence of effect modification**. Its confidence interval is compatible with anything from no
+modification to strong modification.
+
+Two points limit how far this can be read:
+
+- **The Model 2 obesity coefficient is not interpreted on its own.** Its value,
+  `r fm(co(m2c, "obesityobese"))`, is the gap at an activity score of 0, at the edge of the data.
+- **The gap at 7.5 rests on very few obese participants.** Only `r k7("n_obese_ge7.5")` obese participants
+  had an activity score of 7.5 or more, which explains its wide CI.
+
+## Model comparison
+
+The comparison in @tbl-modelcompare gives a mixed picture:
+
+- **Small fit gain:** the interaction added little explained variance, and its partial F-test gave
+  `r pv(anv$p.value)`.
+- **The information criteria disagree:**
+  - AIC was lower for Model 2 by `r fm(fs("Model 1", "aic") - fs("Model 2", "aic"), 1)`;
+  - BIC, which penalises extra terms more, was lower for Model 1 by `r fm(fs("Model 2", "bic") - fs("Model 1", "bic"), 1)`.
+
+Model 1 is the final model because the pre-specified rule selects it and it is the more parsimonious model.
+
+## Practical significance
+
+Statistical significance does not mean that an association is large enough to matter
+[@wasserstein2016]. Two benchmarks were used for a meaningful difference on the 0–100 QoL scale:
+
+- **5-point benchmark** (`r k7("mid_fixed")` points), the lower end of the 5–10 point changes that patients
+  rated as small on 0–100 QoL scales [@osoba1998]. Because the simulated scale has no validated minimal
+  important difference, this is an **illustrative benchmark**.
+- **Half-SD rule:** 0.5 × SD = `r fm(k7("mid_halfsd"))` points [@norman2003].
+
+Against these benchmarks (values from `R/07_interpretation.R`):
+
+- **Obesity:** a gap of `r fm(abs(co(m1c, "obesityobese")))` points exceeds both benchmarks across its whole CI
+  (`r ci(co(m1c, "obesityobese", "conf.low"), co(m1c, "obesityobese", "conf.high"))`).
+- **Physical activity:** a 2-point higher score corresponds to `r fm(k7("m1_activity_per2"))` points. That
+  is close to the 5-point benchmark. The activity difference needed to reach the two benchmarks is
+  `r fm(k7("mid_fixed") / co(m1c, "phys_activity"), 1)` and
+  `r fm(k7("mid_halfsd") / co(m1c, "phys_activity"), 1)` points (benchmark ÷ b).
+- **Years working:** 10 years correspond to `r fm(k7("m1_years_per10"))` points, below both benchmarks even
+  at the CI limit. It is statistically significant but small.
+- **Interaction:** the narrowing of the obesity gap between activity 2.5 and 7.5
+  (`r fm(k7("gap_change_2.5_to_7.5"), 1)` points) lies between the two benchmarks.
+
+None of this implies causation: the data are cross-sectional, so the estimates are conditional
+associations.
+
+## Assumption violations and their consequences
+
+Only two assumptions were not fully met (@tbl-assumptions):
+
+- **Normality (minor violation).** With n = `r n`, the sampling distribution of the coefficients is close to
+  normal, so the confidence intervals and p-values are robust to mild non-normality [@lumley2002]. The
+  Shapiro-Wilk test is also very sensitive at this sample size.
+- **Influence.** Influential observations are the main threat to inference here, as the next section shows.
+
+The other assumptions were met, so the usual standard errors are appropriate.
+
+## Influential points and their impact {#sec-influence}
+
+The cut-offs are **screening tools, not rejection rules**. They shrink as n grows, and DFBETAS is checked for
+every coefficient, so many flags are expected at n = `r n` even when nothing is wrong.
+
+Without the four planted rows (@tbl-sensitivity):
+
+- **Years working (Model 1) lost significance:** from `r fm(sv("Model 1", "years_working", "b_full"), 3)`
+  (`r pv(sv("Model 1", "years_working", "p_full"))`) to `r fm(sv("Model 1", "years_working", "b_reduced"), 3)`
+  (`r ci(sv("Model 1", "years_working", "ci_low_reduced"), sv("Model 1", "years_working", "ci_high_reduced"))`;
+  `r pv(sv("Model 1", "years_working", "p_reduced"))`), a `r pct(abs(sch("Model 1", "years_working")))`
+  shift towards zero.
+- **The interaction gained significance:** from `r fm(sv("Model 2", "phys_activity:obesityobese", "b_full"))`
+  (`r pv(sv("Model 2", "phys_activity:obesityobese", "p_full"))`) to
+  `r fm(sv("Model 2", "phys_activity:obesityobese", "b_reduced"))`
+  (`r ci(sv("Model 2", "phys_activity:obesityobese", "ci_low_reduced"), sv("Model 2", "phys_activity:obesityobese", "ci_high_reduced"))`;
+  `r pv(sv("Model 2", "phys_activity:obesityobese", "p_reduced"))`).
+- **Physical activity and obesity:** both remained strongly associated with QoL.
+
+`r nrow(planted)` observations, `r pct(100 * nrow(planted) / n, 0)` of the sample, therefore reversed the significance verdicts for years working and the
+interaction. Three implications follow:
+
+- **Neither verdict is firm.** Both p-values lie close to α in both analyses, and the dichotomy exaggerates
+  the difference between them.
+- **Lead with estimates and intervals.** These change more gradually than the significance labels.
+- **Delete data only for a substantive reason.** Influence alone is not one. Removing every flagged point
+  (a caution, not an analysis) moved the interaction the other way, to
+  `r fm(caut$b[caut$model == "Model 2" & caut$term == "phys_activity:obesityobese"])`
+  (`r pv(caut$p[caut$model == "Model 2" & caut$term == "phys_activity:obesityobese"])`).
+
+Remedies that could be applied (not run here):
+
+- heteroscedasticity-consistent (HC3) standard errors [@long2000; @zeileis2004];
+- robust M-estimation, for example `MASS::rlm` [@huber1981; @R-MASS];
+- bootstrap confidence intervals;
+- checking the source records of the flagged participants.
+
+## Recovery of the true parameters
+
+```{r}
+#| label: tbl-truth
+#| tbl-cap: !expr cap("tbl-truth")
+show_tbl("tbl-truth")
+```
+
+`r sum(truth_cov$ci_covers_true)` of `r nrow(truth_cov)` 95% CIs covered the true values (@tbl-truth),
+including all five Model 2 coefficients. The misses and near-misses were:
+
+- **The interaction:** `r fm(tr("Model 2", "phys_activity:obesityobese", "estimate"))` against a true
+  `r fm(tp("b4"))`, which its CI only just covered.
+- **The residual SD:** `r fm(tr("Model 2", "sigma (residual SD)", "estimate"))` against a true `r tp("sigma")`,
+  not covered.
+- **The obesity gaps at activity 5 and 7.5:** neither was covered.
+
+These misses are consistent with the planted rows:
+
+- **Two rows pull the interaction down.** Id 74 (obese, active, low QoL) and id 331 (obese, inactive, high
+  QoL) both pull the obese activity slope downwards (@tbl-planted).
+- **Without the four rows, the estimates move towards the truth:**
+  - the residual SD becomes `r fm(k7("red_sigma"))` (`r ci(k7("red_sigma", "conf.low"), k7("red_sigma", "conf.high"))`),
+    which covers `r tp("sigma")`;
+  - the gap at 7.5 becomes `r fm(k7("red_gap_7.5"))` (`r ci(k7("red_gap_7.5", "conf.low"), k7("red_gap_7.5", "conf.high"))`),
+    which covers the truth;
+  - the gap at 5 (`r fm(k7("red_gap_5"))`) still does not.
+- **The design simulation predicted this bias** (@tbl-design).
+
+## Prediction equation
+
+From the final model (@tbl-regression):
+
+$$
+\widehat{\text{QoL}} = `r formatC(co(m1c, "(Intercept)"), format = "f", digits = 2)` - `r formatC(abs(co(m1c, "years_working")), format = "f", digits = 3)` \times \text{years} + `r formatC(co(m1c, "phys_activity"), format = "f", digits = 3)` \times \text{activity} - `r formatC(abs(co(m1c, "obesityobese")), format = "f", digits = 2)` \times \text{obese}
+$$
+
+where obese = 1 for obese and 0 for non-obese participants.
+
+**Worked example** (computed with `predict()` in `R/07_interpretation.R`): a participant with 15 years of
+working and an activity score of 5.
+
+- **Not obese:** predicted mean QoL `r fm(k7("pred_notobese_ci"), 1)`
+  (`r ci(k7("pred_notobese_ci", "conf.low"), k7("pred_notobese_ci", "conf.high"), 1)`).
+- **Obese:** predicted mean QoL `r fm(k7("pred_obese_ci"), 1)`
+  (`r ci(k7("pred_obese_ci", "conf.low"), k7("pred_obese_ci", "conf.high"), 1)`).
+- **Difference:** `r fm(k7("pred_diff"), 1)` points, which equals the obesity coefficient.
+
+The 95% prediction intervals for a **single** new participant are much wider:
+`r fm(k7("pred_notobese_pi", "conf.low"), 1)` to `r fm(k7("pred_notobese_pi", "conf.high"), 1)` (not obese)
+and `r fm(k7("pred_obese_pi", "conf.low"), 1)` to `r fm(k7("pred_obese_pi", "conf.high"), 1)` (obese).
+The model describes group means well but predicts individuals only roughly.
+
+## Limitations and suggestions for improvement
+
+**Limitations.**
+
+- **Simulated, cross-sectional data.** The results are associations, not causal effects, and the model
+  form is correct by construction.
+- **Planted rows.** Four rows decided the significance of two terms (@sec-influence).
+- **Sparse data at the activity extremes.** Only `r k7("n_obese_lt2")` obese participants had activity
+  below 2 and `r k7("n_obese_ge7.5")` had 7.5 or above.
+- **A single seed.** One realisation was analysed, and roughly one dataset in ten would miss the
+  interaction (@tbl-design).
+- **Binary obesity.** It discards information.
+- **Multiple testing.** Several tests were run at α = `r alpha` without adjustment.
+- **Timing of the pre-set rule.** It was recorded after the informal checks made while designing the data,
+  although it is the conventional α and was not tuned.
+
+**Suggestions for improvement.**
+
+- **Precision:** a larger sample, or oversampling of active obese adults.
+- **Measurement:** continuous BMI instead of binary obesity.
+- **Design:** longitudinal data and an explicit causal diagram, to separate confounding from mediation.
+- **Analysis:** pre-specified robust analyses; centring activity so the Model 2 obesity coefficient refers
+  to a typical activity level.
+- **Simulation:** repeating the analysis over many seeds, a full simulation study [@morris2019].
+
+# Conclusion
+
+In this simulated sample of `r n` working adults, the final model (Model 1) shows that:
+
+- **Physical activity:** higher activity was associated with higher QoL (`r fm(co(m1c, "phys_activity"))`
+  points per activity point).
+- **Obesity:** obesity was associated with substantially lower QoL (`r fm(co(m1c, "obesityobese"))` points),
+  well above any plausible minimal important difference.
+- **Years working:** a longer working life was associated with slightly lower QoL
+  (`r fm(k7("m1_years_per10"))` points per 10 years), a difference of little practical importance.
+
+There was borderline evidence that activity is more strongly associated with QoL in obese adults
+(interaction `r pv(co(m2c, "phys_activity:obesityobese", "p.value"))`), but it did not meet the pre-set
+criterion. Both this result and the years-working association depended on four influential observations and
+should be treated as tentative. The associations for physical activity and obesity were robust in every
+analysis.
+
+# Software {.unnumbered}
+
+Analyses used R [@R-base] with:
+
+- **Data handling:** tidyverse [@R-tidyverse], including dplyr [@R-dplyr], readr [@R-readr],
+  tidyr [@R-tidyr], purrr [@R-purrr] and ggplot2 [@R-ggplot2]; janitor [@R-janitor].
+- **Model output:** broom [@R-broom].
+- **Diagnostics:** car [@R-car] and lmtest [@R-lmtest].
+- **Conditional effects:** emmeans [@R-emmeans].
+- **Tables:** gtsummary [@R-gtsummary] and gt [@R-gt].
+- **Figures:** patchwork [@R-patchwork] and ggrepel [@R-ggrepel].
+- **Text and rendering:** glue [@R-glue] and knitr [@R-knitr], rendered with Quarto.
+
+# References {.unnumbered}
+
+::: {#refs}
+:::

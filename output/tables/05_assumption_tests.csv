@@ -1,0 +1,7 @@
+model,test,statistic,df,p.value
+Model 1,Shapiro-Wilk (residuals),0.991713395671652,NA,0.02485673640025905
+Model 1,Breusch-Pagan (studentised),1.2234115224473747,3,0.7473949112189604
+Model 1,"Durbin-Watson (supporting; row order = id, arbitrary)",2.025905244813264,NA,0.6029917139984386
+Model 2,Shapiro-Wilk (residuals),0.9915832748818599,NA,0.022777443581072587
+Model 2,Breusch-Pagan (studentised),1.7038759935892123,4,0.7900134248506334
+Model 2,"Durbin-Watson (supporting; row order = id, arbitrary)",2.0188217766072007,NA,0.5763839571215069

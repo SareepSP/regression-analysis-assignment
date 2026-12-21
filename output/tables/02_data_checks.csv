@@ -1,0 +1,13 @@
+check,result,pass
+parsing problems on import,0,TRUE
+rows,400,TRUE
+column names as expected,"id, years_working, phys_activity, obesity, qol",TRUE
+"types: id integer; years, activity, qol double; obesity factor","integer, numeric, numeric, factor, numeric",TRUE
+obesity levels (reference first),not obese < obese,TRUE
+obesity: unrecognised labels became NA,0,TRUE
+missing values (all columns),id=0; years_working=0; phys_activity=0; obesity=0; qol=0; obesity_raw=0,TRUE
+duplicate ids,0,TRUE
+fully duplicated rows (excluding id),0,TRUE
+years_working within 0-40,0.2 to 38.5,TRUE
+phys_activity within 0-10,0.2 to 9.8,TRUE
+qol within 0-100,17.2 to 98,TRUE

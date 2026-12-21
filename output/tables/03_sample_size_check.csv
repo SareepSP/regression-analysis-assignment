@@ -1,0 +1,3 @@
+model,k_slopes,n,n_per_slope,rule_15_per_slope_needed,green_50_plus_8k_needed,smallest_group_n,adequate
+Model 1: years + activity + obesity,3,400,133.3,45,74,92,TRUE
+Model 2: Model 1 + activity x obesity,4,400,100,60,82,92,TRUE
